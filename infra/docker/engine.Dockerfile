@@ -12,7 +12,7 @@ WORKDIR /app
 COPY engine/ /app/
 RUN cargo build --release --locked --bin api --bin worker
 
-FROM alpine:3.20 AS prod
+FROM alpine:3.25 AS prod
 RUN apk add --no-cache ca-certificates tzdata \
     && addgroup -S rtpro && adduser -S rtpro -G rtpro
 USER rtpro
