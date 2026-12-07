@@ -1,0 +1,145 @@
+services:
+  traefik:
+    image: traefik:v3.2
+    container_name: rtpro-traefik
+    restart: unless-stopped
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+      - "--certificatesresolvers.letsencrypt.acme.tlschallenge=true"
+      - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik-certs:/letsencrypt
+    networks:
+      - rtpro-prod
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: rtpro-nginx
+    restart: unless-stopped
+    volumes:
+      - ../../backend/public:/var/www/html/public:ro
+      - ../nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+      - engine
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.rtpro.rule=Host(`${APP_DOMAIN}`)"
+      - "traefik.http.routers.rtpro.entrypoints=websecure"
+      - "traefik.http.routers.rtpro.tls.certresolver=letsencrypt"
+      - "traefik.http.services.rtpro.loadbalancer.server.port=80"
+    networks:
+      - rtpro-prod
+
+  app:
+    image: ${BACKEND_IMAGE:-ghcr.io/rt-pro/rt-pro-backend:latest}
+    container_name: rtpro-backend
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - rtpro-prod
+
+  queue:
+    image: ${BACKEND_IMAGE:-ghcr.io/rt-pro/rt-pro-backend:latest}
+    container_name: rtpro-queue
+    restart: unless-stopped
+    command: php artisan queue:work redis --tries=3 --timeout=90
+    env_file:
+      - .env.prod
+    depends_on:
+      - app
+    networks:
+      - rtpro-prod
+
+  scheduler:
+    image: ${BACKEND_IMAGE:-ghcr.io/rt-pro/rt-pro-backend:latest}
+    container_name: rtpro-scheduler
+    restart: unless-stopped
+    command: php artisan schedule:work
+    env_file:
+      - .env.prod
+    depends_on:
+      - app
+    networks:
+      - rtpro-prod
+
+  engine:
+    image: ${ENGINE_IMAGE:-ghcr.io/rt-pro/rt-pro-engine:latest}
+    container_name: rtpro-engine
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    depends_on:
+      - redis
+    networks:
+      - rtpro-prod
+
+  engine-worker:
+    image: ${ENGINE_IMAGE:-ghcr.io/rt-pro/rt-pro-engine:latest}
+    container_name: rtpro-engine-worker
+    restart: unless-stopped
+    command: rt-engine-worker
+    env_file:
+      - .env.prod
+    depends_on:
+      - redis
+    networks:
+      - rtpro-prod
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: rtpro-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres-prod-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - rtpro-prod
+
+  redis:
+    image: redis:7-alpine
+    container_name: rtpro-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-prod-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - rtpro-prod
+
+volumes:
+  traefik-certs:
+  postgres-prod-data:
+  redis-prod-data:
+
+networks:
+  rtpro-prod:
+    driver: bridge

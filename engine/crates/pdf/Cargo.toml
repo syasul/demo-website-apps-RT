@@ -1,0 +1,11 @@
+[package]
+name = "pdf"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+qrcode.workspace = true
+serde.workspace = true
+sha2.workspace = true
+hex.workspace = true

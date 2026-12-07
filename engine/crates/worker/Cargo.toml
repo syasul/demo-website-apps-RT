@@ -1,0 +1,13 @@
+[package]
+name = "worker"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+common = { path = "../common" }
+notify = { path = "../notify" }
+redis.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true

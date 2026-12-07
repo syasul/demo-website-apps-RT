@@ -1,0 +1,9 @@
+# Default owners for everything in the repo
+* @rt-pro/maintainers
+
+# Component owners
+/backend/   @rt-pro/backend
+/engine/    @rt-pro/engine
+/mobile/    @rt-pro/mobile
+/infra/     @rt-pro/devops
+/.github/   @rt-pro/devops

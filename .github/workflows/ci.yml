@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Laravel (${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check if backend exists
+        id: check
+        run: echo "exists=$( [ -f backend/composer.json ] && echo true || echo false )" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP
+        if: steps.check.outputs.exists == 'true'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, intl, pdo_pgsql, gd, zip, bcmath, redis
+          coverage: none
+
+      - name: Install dependencies
+        if: steps.check.outputs.exists == 'true'
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Lint (Pint) & Static Analysis (Larastan)
+        if: steps.check.outputs.exists == 'true'
+        working-directory: backend
+        run: |
+          ./vendor/bin/pint --test
+          if [ -f phpstan.neon ] || [ -f phpstan.neon.dist ]; then
+            ./vendor/bin/phpstan analyse
+          fi
+
+      - name: Run Pest tests
+        if: steps.check.outputs.exists == 'true'
+        working-directory: backend
+        run: php artisan test
+
+      - name: Security audit
+        if: steps.check.outputs.exists == 'true'
+        working-directory: backend
+        run: composer audit --no-interaction
+
+  engine:
+    name: Rust (rt-engine)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check if engine exists
+        id: check
+        run: echo "exists=$( [ -f engine/Cargo.toml ] && echo true || echo false )" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Rust
+        if: steps.check.outputs.exists == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Rust Cache
+        if: steps.check.outputs.exists == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+
+      - name: Format & Clippy
+        if: steps.check.outputs.exists == 'true'
+        working-directory: engine
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run tests
+        if: steps.check.outputs.exists == 'true'
+        working-directory: engine
+        run: cargo test --workspace --locked
+
+      - name: Cargo audit
+        if: steps.check.outputs.exists == 'true'
+        uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: engine
+
+  mobile:
+    name: Flutter (mobile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check if mobile exists
+        id: check
+        run: echo "exists=$( [ -f mobile/pubspec.yaml ] && echo true || echo false )" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flutter
+        if: steps.check.outputs.exists == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install & Analyze & Test
+        if: steps.check.outputs.exists == 'true'
+        working-directory: mobile
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed .
+          flutter analyze
+          flutter test
