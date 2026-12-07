@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: staging
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Deploy to Staging via SSH
         if: vars.STAGING_HOST != ''
         uses: appleboy/ssh-action@v1.0.3
@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Deploy to Production via SSH
         if: vars.PROD_HOST != ''
         uses: appleboy/ssh-action@v1.0.3
