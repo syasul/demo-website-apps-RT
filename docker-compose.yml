@@ -59,7 +59,7 @@ services:
     image: postgres:16-alpine
     container_name: rtpro-postgres
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
     environment:
       POSTGRES_DB: ${DB_DATABASE:-rtpro}
       POSTGRES_USER: ${DB_USERNAME:-rtpro}
@@ -79,7 +79,7 @@ services:
     container_name: rtpro-redis
     command: redis-server --appendonly yes
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${REDIS_HOST_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     healthcheck:
