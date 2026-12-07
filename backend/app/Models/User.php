@@ -4,8 +4,6 @@ namespace App\Models;
 
 use App\Domain\Tenant\Models\Tenant;
 use Database\Factories\UserFactory;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Panel;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,7 +14,7 @@ use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasRoles, HasUuids, Notifiable, SoftDeletes;
@@ -56,7 +54,7 @@ class User extends Authenticatable implements FilamentUser
         return (string) Str::uuid7();
     }
 
-    public function canAccessPanel(Panel $panel): bool
+    public function canAccessAdmin(): bool
     {
         return $this->status === 'active'
             && $this->hasAnyRole(['super_admin', 'ketua_rw', 'ketua_rt', 'sekretaris', 'bendahara']);

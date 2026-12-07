@@ -7,7 +7,6 @@ use App\Domain\Tenant\Models\Tenant;
 use App\Models\User;
 use App\Support\RtEngineClient;
 use Database\Seeders\RoleAndPermissionSeeder;
-use Filament\Facades\Filament;
 use Illuminate\Support\Str;
 
 it('verifies internal HMAC on payment webhook and handles idempotency', function (): void {
@@ -93,20 +92,20 @@ it('verifies internal HMAC on payment webhook and handles idempotency', function
     ], $json)->assertOk();
 });
 
-it('restricts Filament admin panel access to management roles', function (): void {
+it('restricts Tailwind admin panel access to management roles', function (): void {
     $this->seed(RoleAndPermissionSeeder::class);
 
     $tenant = Tenant::query()->create([
         'type' => 'rt',
         'code' => 'RT03-FIL',
-        'name' => 'RT 03 Filament',
+        'name' => 'RT 03 Admin',
         'status' => 'active',
     ]);
 
     $warga = User::query()->create([
         'tenant_id' => $tenant->id,
         'name' => 'Warga',
-        'email' => 'warga-fil@example.com',
+        'email' => 'warga-adm@example.com',
         'password' => 'Password123!',
         'status' => 'active',
     ]);
@@ -115,15 +114,19 @@ it('restricts Filament admin panel access to management roles', function (): voi
     $ketua = User::query()->create([
         'tenant_id' => $tenant->id,
         'name' => 'Ketua',
-        'email' => 'ketua-fil@example.com',
+        'email' => 'ketua-adm@example.com',
         'password' => 'Password123!',
         'status' => 'active',
     ]);
     $ketua->assignRole('ketua_rt');
 
-    $panel = Filament::getPanel('admin');
-    expect($warga->canAccessPanel($panel))->toBeFalse()
-        ->and($ketua->canAccessPanel($panel))->toBeTrue();
+    expect($warga->canAccessAdmin())->toBeFalse()
+        ->and($ketua->canAccessAdmin())->toBeTrue();
+
+    $this->get('/')->assertOk()->assertSee('RT Pro');
+    $this->get('/admin/login')->assertOk();
+    $this->actingAs($warga)->get('/admin')->assertForbidden();
+    $this->actingAs($ketua)->get('/admin')->assertOk()->assertSee('Dashboard RT');
 });
 
 it('generates monthly invoices idempotently', function (): void {
