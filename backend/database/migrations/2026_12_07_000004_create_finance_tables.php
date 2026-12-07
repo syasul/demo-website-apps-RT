@@ -72,11 +72,15 @@ return new class extends Migration
             $table->date('transaction_date');
             $table->text('description');
             $table->string('attachment_path')->nullable();
-            $table->foreignUuid('reversal_of_id')->nullable()->constrained('cash_transactions')->nullOnDelete();
+            $table->uuid('reversal_of_id')->nullable();
             $table->foreignUuid('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 
             $table->index(['tenant_id', 'transaction_date']);
+        });
+
+        Schema::table('cash_transactions', function (Blueprint $table) {
+            $table->foreign('reversal_of_id')->references('id')->on('cash_transactions')->nullOnDelete();
         });
     }
 

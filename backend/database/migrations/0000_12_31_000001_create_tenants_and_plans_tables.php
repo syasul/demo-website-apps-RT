@@ -21,7 +21,7 @@ return new class extends Migration
 
         Schema::create('tenants', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('parent_tenant_id')->nullable()->constrained('tenants')->nullOnDelete();
+            $table->uuid('parent_tenant_id')->nullable();
             $table->enum('type', ['rt', 'rw'])->default('rt');
             $table->string('code', 32)->unique();
             $table->string('name');
@@ -40,6 +40,10 @@ return new class extends Migration
             $table->softDeletes();
 
             $table->index(['type', 'status']);
+        });
+
+        Schema::table('tenants', function (Blueprint $table) {
+            $table->foreign('parent_tenant_id')->references('id')->on('tenants')->nullOnDelete();
         });
 
         Schema::create('subscriptions', function (Blueprint $table) {
