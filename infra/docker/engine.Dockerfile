@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1.7
 
-FROM rust:1.83-alpine AS dev
+FROM rust:1.100-alpine AS dev
 RUN apk add --no-cache musl-dev pkgconfig openssl-dev openssl-libs-static \
     && cargo install cargo-watch --locked
 WORKDIR /app
 CMD ["cargo", "watch", "-x", "run --bin api"]
 
-FROM rust:1.83-alpine AS builder
+FROM rust:1.100-alpine AS builder
 RUN apk add --no-cache musl-dev pkgconfig openssl-dev openssl-libs-static
 WORKDIR /app
 COPY engine/ /app/
