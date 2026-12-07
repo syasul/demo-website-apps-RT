@@ -29,8 +29,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
-        condition: service_healthy
     networks:
       - rtpro-net
 
@@ -93,7 +91,8 @@ services:
       - rtpro-net
 
   minio:
-    image: minio/minio:latest
+    image: quay.io/minio/minio:latest
+    profiles: ["storage"]
     container_name: rtpro-minio
     command: server /data --console-address ":9001"
     ports:
