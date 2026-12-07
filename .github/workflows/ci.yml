@@ -18,7 +18,7 @@ jobs:
       matrix:
         php: ['8.3', '8.4']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check if backend exists
         id: check
@@ -60,7 +60,7 @@ jobs:
     name: Rust (rt-engine)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check if engine exists
         id: check
@@ -101,7 +101,7 @@ jobs:
     name: Flutter (mobile)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check if mobile exists
         id: check
