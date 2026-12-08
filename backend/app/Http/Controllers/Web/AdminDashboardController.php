@@ -261,6 +261,86 @@ class AdminDashboardController extends Controller
         return back()->with('success', 'Data warga berhasil disimpan.');
     }
 
+    public function storeHousehold(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'kk_number' => ['required', 'digits:16'],
+            'address' => ['required', 'string', 'max:500'],
+            'rt' => ['nullable', 'string', 'max:10'],
+            'rw' => ['nullable', 'string', 'max:10'],
+        ]);
+
+        $kkHash = Household::hashKk($validated['kk_number']);
+        if (Household::query()->where('kk_hash', $kkHash)->exists()) {
+            return back()->withErrors(['kk_number' => 'Nomor KK sudah terdaftar di RT ini.']);
+        }
+
+        Household::query()->create([
+            'kk_number_enc' => $validated['kk_number'],
+            'kk_hash' => $kkHash,
+            'address' => $validated['address'],
+            'rt' => $validated['rt'] ?? null,
+            'rw' => $validated['rw'] ?? null,
+            'status' => 'active',
+        ]);
+
+        return back()->with('success', 'Kartu Keluarga (KK) baru berhasil ditambahkan.');
+    }
+
+    public function importResidentsCsv(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+        ]);
+
+        $path = $request->file('csv_file')->getRealPath();
+        $handle = $path !== false ? fopen($path, 'r') : false;
+        if ($handle === false) {
+            return back()->withErrors(['csv_file' => 'Gagal membaca file CSV.']);
+        }
+
+        $imported = 0;
+        $headerSkipped = false;
+
+        DB::transaction(function () use ($handle, &$imported, &$headerSkipped): void {
+            while (($row = fgetcsv($handle)) !== false) {
+                if (! $headerSkipped) {
+                    $headerSkipped = true;
+                    if (isset($row[0]) && str_contains(strtolower((string) $row[0]), 'nik')) {
+                        continue;
+                    }
+                }
+
+                $nik = preg_replace('/[^0-9]/', '', (string) ($row[0] ?? ''));
+                $name = trim((string) ($row[1] ?? ''));
+                $gender = strtoupper(trim((string) ($row[2] ?? 'L')));
+
+                if (strlen($nik) !== 16 || $name === '' || ! in_array($gender, ['L', 'P'], true)) {
+                    continue;
+                }
+
+                $nikHash = Resident::hashNik($nik);
+                if (Resident::query()->where('nik_hash', $nikHash)->exists()) {
+                    continue;
+                }
+
+                Resident::query()->create([
+                    'nik_enc' => $nik,
+                    'nik_hash' => $nikHash,
+                    'name' => $name,
+                    'gender' => $gender,
+                    'occupation' => trim((string) ($row[3] ?? '')) ?: null,
+                    'residence_status' => in_array($row[4] ?? '', ['tetap', 'kontrak', 'kos'], true) ? $row[4] : 'tetap',
+                ]);
+                $imported++;
+            }
+        });
+
+        fclose($handle);
+
+        return back()->with('success', "Import selesai: {$imported} warga baru berhasil ditambahkan.");
+    }
+
     public function exportResidentsCsv(): StreamedResponse
     {
         $residents = Resident::query()->with('household')->orderBy('name')->get();
@@ -512,7 +592,28 @@ class AdminDashboardController extends Controller
     {
         return view('admin.announcements', [
             'announcements' => Announcement::query()->latest('published_at')->limit(30)->get(),
+            'events' => Event::query()->orderBy('starts_at')->limit(20)->get(),
         ]);
+    }
+
+    public function storeEvent(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'location' => ['nullable', 'string', 'max:255'],
+            'starts_at' => ['required', 'date'],
+            'description' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        Event::query()->create([
+            'title' => $validated['title'],
+            'location' => $validated['location'] ?? 'Balai RT',
+            'starts_at' => $validated['starts_at'],
+            'description' => $validated['description'] ?? null,
+            'created_by' => $request->user()?->id,
+        ]);
+
+        return back()->with('success', 'Agenda kegiatan RT berhasil ditambahkan.');
     }
 
     public function storeAnnouncement(Request $request): RedirectResponse

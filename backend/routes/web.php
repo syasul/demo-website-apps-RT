@@ -36,6 +36,8 @@ Route::prefix('admin')->group(function (): void {
         Route::post('seed-demo', [AdminDashboardController::class, 'seedDemo'])->name('admin.seed-demo');
         Route::get('residents', [AdminDashboardController::class, 'residents'])->name('admin.residents');
         Route::post('residents', [AdminDashboardController::class, 'storeResident'])->name('admin.residents.store');
+        Route::post('households', [AdminDashboardController::class, 'storeHousehold'])->name('admin.households.store');
+        Route::post('residents/import', [AdminDashboardController::class, 'importResidentsCsv'])->name('admin.residents.import');
         Route::post('residents/mutations', [AdminDashboardController::class, 'storeMutation'])->name('admin.residents.mutations.store');
         Route::get('residents/export', [AdminDashboardController::class, 'exportResidentsCsv'])->name('admin.residents.export');
         Route::get('letters', [AdminDashboardController::class, 'letters'])->name('admin.letters');
@@ -50,6 +52,7 @@ Route::prefix('admin')->group(function (): void {
         Route::post('invoices/{invoice}/pay', [AdminDashboardController::class, 'payInvoice'])->name('admin.invoices.pay');
         Route::get('announcements', [AdminDashboardController::class, 'announcements'])->name('admin.announcements');
         Route::post('announcements', [AdminDashboardController::class, 'storeAnnouncement'])->name('admin.announcements.store');
+        Route::post('events', [AdminDashboardController::class, 'storeEvent'])->name('admin.events.store');
         Route::get('complaints', [AdminDashboardController::class, 'complaints'])->name('admin.complaints');
         Route::post('complaints/{complaint}/status', [AdminDashboardController::class, 'updateComplaintStatus'])->name('admin.complaints.status');
         Route::get('security', [AdminDashboardController::class, 'security'])->name('admin.security');
