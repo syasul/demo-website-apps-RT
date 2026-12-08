@@ -5,9 +5,13 @@ namespace App\Domain\Finance\Models;
 use App\Domain\Tenant\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use LogicException;
 
+/**
+ * @property Carbon $transaction_date
+ */
 class CashTransaction extends Model
 {
     use BelongsToTenant, HasUuids;

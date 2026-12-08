@@ -12,14 +12,20 @@ use App\Domain\Finance\Models\Payment;
 use App\Domain\Guest\Models\Guest;
 use App\Domain\Letter\Actions\GenerateLetterNumber;
 use App\Domain\Letter\Models\LetterRequest;
+use App\Domain\Letter\Models\LetterType;
 use App\Domain\Patrol\Models\PatrolSchedule;
+use App\Domain\Resident\Models\Household;
 use App\Domain\Resident\Models\Resident;
+use App\Domain\Tenant\Models\Tenant;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminDashboardController extends Controller
 {
@@ -72,23 +78,113 @@ class AdminDashboardController extends Controller
 
     public function security(): View
     {
+        $guests = Guest::query()->latest('arrived_at')->limit(50)->get();
+        $patrols = PatrolSchedule::query()->with('assignedUser')->orderByDesc('patrol_date')->limit(50)->get();
+        $users = User::query()
+            ->where('tenant_id', auth()->user()?->tenant_id)
+            ->where('status', 'active')
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
         return view('admin.security', [
-            'guests' => Guest::query()->latest('arrived_at')->limit(30)->get(),
-            'patrols' => PatrolSchedule::query()->orderByDesc('patrol_date')->limit(30)->get(),
+            'stats' => [
+                'active_guests' => Guest::query()->whereNull('left_at')->count(),
+                'total_guests' => Guest::query()->count(),
+                'scheduled_patrols' => PatrolSchedule::query()->where('status', 'scheduled')->count(),
+                'completed_patrols' => PatrolSchedule::query()->where('status', 'completed')->count(),
+            ],
+            'guests' => $guests,
+            'patrols' => $patrols,
+            'users' => $users,
         ]);
+    }
+
+    public function storeGuest(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'purpose' => ['required', 'string', 'max:255'],
+            'host_address' => ['required', 'string', 'max:255'],
+            'expected_leave_at' => ['nullable', 'date'],
+        ]);
+
+        Guest::query()->create([
+            'reported_by' => $request->user()?->id,
+            'name' => $validated['name'],
+            'phone' => $validated['phone'] ?? null,
+            'purpose' => $validated['purpose'],
+            'host_address' => $validated['host_address'],
+            'arrived_at' => now(),
+            'expected_leave_at' => $validated['expected_leave_at'] ?? null,
+            'qr_token' => hash('sha256', (string) Str::uuid7()),
+        ]);
+
+        return back()->with('success', 'Tamu wajib lapor berhasil dicatat.');
+    }
+
+    public function checkoutGuest(Guest $guest): RedirectResponse
+    {
+        $guest->update(['left_at' => now()]);
+
+        return back()->with('success', "Tamu {$guest->name} ditandai sudah keluar.");
+    }
+
+    public function storePatrol(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'patrol_date' => ['required', 'date'],
+            'shift' => ['required', 'string', 'max:40'],
+            'assigned_user_id' => ['required', 'uuid', 'exists:users,id'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        PatrolSchedule::query()->create([
+            'patrol_date' => $validated['patrol_date'],
+            'shift' => $validated['shift'],
+            'assigned_user_id' => $validated['assigned_user_id'],
+            'status' => 'scheduled',
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        return back()->with('success', 'Jadwal ronda baru berhasil ditambahkan.');
+    }
+
+    public function updatePatrolStatus(Request $request, PatrolSchedule $patrolSchedule): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:scheduled,completed,swapped,absent'],
+        ]);
+
+        $patrolSchedule->update(['status' => $validated['status']]);
+
+        return back()->with('success', 'Status jadwal ronda diperbarui.');
     }
 
     public function residents(Request $request): View
     {
         $search = trim((string) $request->query('q', ''));
+        $statusFilter = trim((string) $request->query('status', ''));
+
+        $residents = Resident::query()
+            ->with('household')
+            ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
+            ->when($statusFilter !== '', fn ($q) => $q->where('residence_status', $statusFilter))
+            ->latest()
+            ->limit(100)
+            ->get();
 
         return view('admin.residents', [
             'search' => $search,
-            'residents' => Resident::query()
-                ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
-                ->latest()
-                ->limit(50)
-                ->get(),
+            'statusFilter' => $statusFilter,
+            'households' => Household::query()->orderBy('address')->get(['id', 'address']),
+            'demoStats' => [
+                'total' => Resident::query()->where('is_active', true)->count(),
+                'male' => Resident::query()->where('is_active', true)->where('gender', 'L')->count(),
+                'female' => Resident::query()->where('is_active', true)->where('gender', 'P')->count(),
+                'households' => Household::query()->where('status', 'active')->count(),
+            ],
+            'residents' => $residents,
         ]);
     }
 
@@ -98,6 +194,9 @@ class AdminDashboardController extends Controller
             'nik' => ['required', 'digits:16'],
             'name' => ['required', 'string', 'max:255'],
             'gender' => ['required', 'in:L,P'],
+            'occupation' => ['nullable', 'string', 'max:100'],
+            'residence_status' => ['required', 'in:tetap,kontrak,kos'],
+            'household_id' => ['nullable', 'uuid', 'exists:households,id'],
         ]);
 
         $nikHash = Resident::hashNik($validated['nik']);
@@ -106,21 +205,90 @@ class AdminDashboardController extends Controller
         }
 
         Resident::query()->create([
+            'household_id' => $validated['household_id'] ?? null,
             'nik_enc' => $validated['nik'],
             'nik_hash' => $nikHash,
             'name' => $validated['name'],
             'gender' => $validated['gender'],
-            'residence_status' => 'tetap',
+            'occupation' => $validated['occupation'] ?? null,
+            'residence_status' => $validated['residence_status'],
         ]);
 
         return back()->with('success', 'Data warga berhasil disimpan.');
+    }
+
+    public function exportResidentsCsv(): StreamedResponse
+    {
+        $residents = Resident::query()->with('household')->orderBy('name')->get();
+
+        return response()->streamDownload(function () use ($residents): void {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Nama', 'NIK (Masked)', 'JK', 'Pekerjaan', 'Status Tinggal', 'Alamat']);
+            foreach ($residents as $r) {
+                fputcsv($out, [
+                    $r->name,
+                    $r->maskedNik(),
+                    $r->gender,
+                    $r->occupation ?? '-',
+                    $r->residence_status,
+                    $r->household->address ?? '-',
+                ]);
+            }
+            fclose($out);
+        }, 'data-warga-'.now('Asia/Jakarta')->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function letters(): View
     {
         return view('admin.letters', [
             'letters' => LetterRequest::query()->with(['type', 'resident'])->latest()->limit(50)->get(),
+            'letterTypes' => LetterType::query()->where('is_active', true)->orderBy('name')->get(),
+            'residents' => Resident::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
+    }
+
+    public function storeLetter(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'type_id' => ['required', 'uuid', 'exists:letter_types,id'],
+            'resident_id' => ['required', 'uuid', 'exists:residents,id'],
+            'keperluan' => ['required', 'string', 'max:255'],
+        ]);
+
+        LetterRequest::query()->create([
+            'type_id' => $validated['type_id'],
+            'resident_id' => $validated['resident_id'],
+            'requested_by' => $request->user()?->id,
+            'data' => ['keperluan' => $validated['keperluan']],
+            'status' => 'submitted',
+        ]);
+
+        return back()->with('success', 'Pengajuan surat baru berhasil dibuat.');
+    }
+
+    public function rejectLetter(Request $request, LetterRequest $letter): RedirectResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:300'],
+        ]);
+
+        $letter->update([
+            'status' => 'rejected',
+            'rejected_reason' => $validated['reason'],
+        ]);
+
+        return back()->with('success', 'Pengajuan surat ditolak.');
+    }
+
+    public function printLetter(LetterRequest $letter): View
+    {
+        $letter->load(['type', 'resident.household', 'tenant']);
+
+        return view('admin.letter-print', ['letter' => $letter]);
     }
 
     public function approveLetter(Request $request, LetterRequest $letter, GenerateLetterNumber $numberGenerator): RedirectResponse
@@ -152,8 +320,102 @@ class AdminDashboardController extends Controller
                 'expense' => (int) CashTransaction::query()->where('type', 'expense')->sum('amount'),
                 'balance' => (int) CashAccount::query()->sum('balance'),
             ],
-            'invoices' => Invoice::query()->with('feeType')->latest()->limit(50)->get(),
+            'accounts' => CashAccount::query()->orderBy('name')->get(),
+            'invoices' => Invoice::query()->with(['feeType', 'household'])->latest()->limit(50)->get(),
+            'transactions' => CashTransaction::query()->latest('transaction_date')->latest()->limit(30)->get(),
         ]);
+    }
+
+    public function storeCashTransaction(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'account_id' => ['required', 'uuid', 'exists:cash_accounts,id'],
+            'type' => ['required', 'in:income,expense'],
+            'category' => ['required', 'string', 'max:80'],
+            'amount' => ['required', 'integer', 'min:1'],
+            'transaction_date' => ['required', 'date'],
+            'description' => ['required', 'string', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($request, $validated): void {
+            /** @var CashAccount $account */
+            $account = CashAccount::query()->lockForUpdate()->findOrFail($validated['account_id']);
+            if ($validated['type'] === 'income') {
+                $account->increment('balance', $validated['amount']);
+            } else {
+                $account->decrement('balance', $validated['amount']);
+            }
+
+            CashTransaction::query()->create([
+                'account_id' => $account->id,
+                'type' => $validated['type'],
+                'category' => $validated['category'],
+                'amount' => $validated['amount'],
+                'transaction_date' => $validated['transaction_date'],
+                'description' => $validated['description'],
+                'created_by' => $request->user()?->id,
+            ]);
+        });
+
+        return back()->with('success', 'Transaksi kas berhasil dicatat (immutable).');
+    }
+
+    public function generateInvoices(): RedirectResponse
+    {
+        Artisan::call('rtpro:generate-invoices');
+
+        return back()->with('success', trim(Artisan::output()) ?: 'Generator tagihan bulanan selesai dijalankan.');
+    }
+
+    public function exportCashCsv(): StreamedResponse
+    {
+        $txs = CashTransaction::query()->latest('transaction_date')->get();
+
+        return response()->streamDownload(function () use ($txs): void {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Tanggal', 'Tipe', 'Kategori', 'Nominal', 'Keterangan']);
+            foreach ($txs as $t) {
+                fputcsv($out, [
+                    $t->transaction_date->toDateString(),
+                    $t->type,
+                    $t->category,
+                    $t->amount,
+                    $t->description,
+                ]);
+            }
+            fclose($out);
+        }, 'buku-kas-rt-'.now('Asia/Jakarta')->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function settings(): View
+    {
+        /** @var Tenant|null $tenant */
+        $tenant = Tenant::query()->with('plan')->find(auth()->user()?->tenant_id);
+
+        return view('admin.settings', ['tenant' => $tenant]);
+    }
+
+    public function updateSettings(Request $request): RedirectResponse
+    {
+        /** @var Tenant $tenant */
+        $tenant = Tenant::query()->findOrFail(auth()->user()?->tenant_id);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'kelurahan' => ['nullable', 'string', 'max:100'],
+            'kecamatan' => ['nullable', 'string', 'max:100'],
+            'kota' => ['nullable', 'string', 'max:100'],
+            'provinsi' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $tenant->update($validated);
+
+        return back()->with('success', 'Profil & kop surat RT/RW berhasil diperbarui.');
     }
 
     public function payInvoice(Request $request, Invoice $invoice): RedirectResponse

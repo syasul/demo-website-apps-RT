@@ -343,28 +343,48 @@ class DatabaseSeeder extends Seeder
         }
 
         if (Guest::query()->withoutGlobalScope('tenant')->where('tenant_id', $rt->id)->count() === 0) {
-            Guest::query()->create([
-                'tenant_id' => $rt->id,
-                'reported_by' => $warga->id,
-                'name' => 'Rudi Hartono (Keluarga)',
-                'phone' => '081322445566',
-                'purpose' => 'Menginap kunjungan keluarga 3 hari',
-                'host_address' => 'Jl. Merdeka Blok A No. 10',
-                'arrived_at' => now()->subHours(6),
-                'expected_leave_at' => now()->addDays(2),
-                'qr_token' => hash('sha256', (string) Str::uuid7()),
-            ]);
+            $guestSamples = [
+                ['Rudi Hartono (Keluarga)', '081322445566', 'Menginap kunjungan keluarga 3 hari', 'Jl. Merdeka Blok A No. 10', 6, 2, null],
+                ['Ahmad Fauzi', '081299887766', 'Tamu dinas luar kota', 'Jl. Merdeka Blok B No. 03', 18, 1, null],
+                ['Sari Wulandari', '085711223344', 'Kerabat menghadiri hajatan', 'Jl. Merdeka Blok C No. 06', 3, 3, null],
+                ['Bambang Pamungkas', '081988776655', 'Teknisi renovasi rumah', 'Jl. Merdeka Blok A No. 14', 48, 0, now()->subHours(4)],
+            ];
+
+            foreach ($guestSamples as [$gName, $gPhone, $gPurpose, $gHost, $hoursAgo, $daysLeave, $leftAt]) {
+                Guest::query()->create([
+                    'tenant_id' => $rt->id,
+                    'reported_by' => $warga->id,
+                    'name' => $gName,
+                    'phone' => $gPhone,
+                    'purpose' => $gPurpose,
+                    'host_address' => $gHost,
+                    'arrived_at' => now()->subHours($hoursAgo),
+                    'expected_leave_at' => $daysLeave > 0 ? now()->addDays($daysLeave) : null,
+                    'left_at' => $leftAt,
+                    'qr_token' => hash('sha256', (string) Str::uuid7().$gName),
+                ]);
+            }
         }
 
         if (PatrolSchedule::query()->withoutGlobalScope('tenant')->where('tenant_id', $rt->id)->count() === 0) {
-            PatrolSchedule::query()->create([
-                'tenant_id' => $rt->id,
-                'patrol_date' => now('Asia/Jakarta')->toDateString(),
-                'shift' => 'Malam (22:00 - 04:00)',
-                'assigned_user_id' => $satpam->id,
-                'status' => 'scheduled',
-                'notes' => 'Pos Utama Blok A',
-            ]);
+            $patrolSamples = [
+                [-2, 'Malam (22:00 - 04:00)', $satpam->id, 'completed', 'Pos Utama Blok A — Situasi aman terkendali'],
+                [-1, 'Malam (22:00 - 04:00)', $warga->id, 'completed', 'Pos Timur Blok C — Patroli 2 putaran'],
+                [0, 'Malam (22:00 - 04:00)', $satpam->id, 'scheduled', 'Pos Utama Blok A'],
+                [1, 'Malam (22:00 - 04:00)', $warga->id, 'scheduled', 'Pos Barat Blok B'],
+                [2, 'Sore (16:00 - 22:00)', $satpam->id, 'scheduled', 'Pos Utama & Portal Masuk'],
+            ];
+
+            foreach ($patrolSamples as [$dayOffset, $shift, $uid, $st, $notes]) {
+                PatrolSchedule::query()->create([
+                    'tenant_id' => $rt->id,
+                    'patrol_date' => now('Asia/Jakarta')->addDays($dayOffset)->toDateString(),
+                    'shift' => $shift,
+                    'assigned_user_id' => $uid,
+                    'status' => $st,
+                    'notes' => $notes,
+                ]);
+            }
         }
     }
 }
