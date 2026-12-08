@@ -33,6 +33,7 @@ Route::prefix('admin')->group(function (): void {
     Route::middleware(['auth', EnsureAdminAccess::class, ResolveTenantFromUser::class])->group(function (): void {
         Route::post('logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
         Route::get('/', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
+        Route::post('seed-demo', [AdminDashboardController::class, 'seedDemo'])->name('admin.seed-demo');
         Route::get('residents', [AdminDashboardController::class, 'residents'])->name('admin.residents');
         Route::post('residents', [AdminDashboardController::class, 'storeResident'])->name('admin.residents.store');
         Route::get('residents/export', [AdminDashboardController::class, 'exportResidentsCsv'])->name('admin.residents.export');
@@ -55,7 +56,5 @@ Route::prefix('admin')->group(function (): void {
         Route::post('guests/{guest}/checkout', [AdminDashboardController::class, 'checkoutGuest'])->name('admin.guests.checkout');
         Route::post('patrols', [AdminDashboardController::class, 'storePatrol'])->name('admin.patrols.store');
         Route::post('patrols/{patrolSchedule}/status', [AdminDashboardController::class, 'updatePatrolStatus'])->name('admin.patrols.status');
-        Route::get('settings', [AdminDashboardController::class, 'settings'])->name('admin.settings');
-        Route::post('settings', [AdminDashboardController::class, 'updateSettings'])->name('admin.settings.update');
     });
 });

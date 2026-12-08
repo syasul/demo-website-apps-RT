@@ -8,6 +8,7 @@ import '../../features/finance/presentation/finance_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/letters/presentation/letters_screen.dart';
 import '../../features/letters/presentation/verify_letter_screen.dart';
+import '../../features/security/presentation/security_screen.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/login',
@@ -46,6 +47,11 @@ final appRouter = GoRouter(
       path: '/verify',
       builder: (BuildContext context, GoRouterState state) =>
           const VerifyLetterScreen(),
+    ),
+    GoRoute(
+      path: '/security',
+      builder: (BuildContext context, GoRouterState state) =>
+          const SecurityScreen(),
     ),
   ],
 );

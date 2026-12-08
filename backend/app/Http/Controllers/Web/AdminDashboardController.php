@@ -16,7 +16,6 @@ use App\Domain\Letter\Models\LetterType;
 use App\Domain\Patrol\Models\PatrolSchedule;
 use App\Domain\Resident\Models\Household;
 use App\Domain\Resident\Models\Resident;
-use App\Domain\Tenant\Models\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -54,9 +53,16 @@ class AdminDashboardController extends Controller
                 ->sum('amount');
         }
 
+        $period = now('Asia/Jakarta')->format('Y-m');
+        $monthPaidAmount = (int) Invoice::query()->where('period', $period)->where('status', 'paid')->sum('amount');
+        $monthTotalAmount = (int) Invoice::query()->where('period', $period)->sum('amount');
+        $collectionRate = $monthTotalAmount > 0 ? (int) round(($monthPaidAmount / $monthTotalAmount) * 100) : 0;
+
         return view('admin.dashboard', [
             'stats' => [
                 'residents' => Resident::query()->where('is_active', true)->count(),
+                'male' => Resident::query()->where('is_active', true)->where('gender', 'L')->count(),
+                'female' => Resident::query()->where('is_active', true)->where('gender', 'P')->count(),
                 'pending_letters' => LetterRequest::query()->whereIn('status', ['submitted', 'verified'])->count(),
                 'unpaid_invoices' => Invoice::query()->where('status', 'unpaid')->count(),
                 'paid_invoices' => Invoice::query()->where('status', 'paid')->count(),
@@ -64,6 +70,9 @@ class AdminDashboardController extends Controller
                 'cash_balance' => $balance,
                 'income' => $income,
                 'expense' => $expense,
+                'month_paid' => $monthPaidAmount,
+                'month_total' => $monthTotalAmount,
+                'collection_rate' => $collectionRate,
             ],
             'chart' => [
                 'months' => $months,
@@ -74,6 +83,13 @@ class AdminDashboardController extends Controller
             'recentLetters' => LetterRequest::query()->with(['type', 'resident'])->latest()->limit(5)->get(),
             'recentComplaints' => Complaint::query()->latest()->limit(5)->get(),
         ]);
+    }
+
+    public function seedDemo(): RedirectResponse
+    {
+        Artisan::call('db:seed', ['--force' => true]);
+
+        return back()->with('success', 'Data demo RT Pro berhasil dimuat!');
     }
 
     public function security(): View
@@ -389,33 +405,6 @@ class AdminDashboardController extends Controller
             }
             fclose($out);
         }, 'buku-kas-rt-'.now('Asia/Jakarta')->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    public function settings(): View
-    {
-        /** @var Tenant|null $tenant */
-        $tenant = Tenant::query()->with('plan')->find(auth()->user()?->tenant_id);
-
-        return view('admin.settings', ['tenant' => $tenant]);
-    }
-
-    public function updateSettings(Request $request): RedirectResponse
-    {
-        /** @var Tenant $tenant */
-        $tenant = Tenant::query()->findOrFail(auth()->user()?->tenant_id);
-
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'address' => ['nullable', 'string', 'max:500'],
-            'kelurahan' => ['nullable', 'string', 'max:100'],
-            'kecamatan' => ['nullable', 'string', 'max:100'],
-            'kota' => ['nullable', 'string', 'max:100'],
-            'provinsi' => ['nullable', 'string', 'max:100'],
-        ]);
-
-        $tenant->update($validated);
-
-        return back()->with('success', 'Profil & kop surat RT/RW berhasil diperbarui.');
     }
 
     public function payInvoice(Request $request, Invoice $invoice): RedirectResponse

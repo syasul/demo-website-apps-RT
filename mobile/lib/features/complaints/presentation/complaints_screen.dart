@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 
-final complaintsProvider =
-    FutureProvider.autoDispose<List<dynamic>>((ref) async {
+final complaintsProvider = FutureProvider.autoDispose<List<dynamic>>((
+  ref,
+) async {
   final dio = ref.watch(dioProvider);
   final res = await dio.get<Map<String, dynamic>>('/complaints');
   return (res.data?['data'] as List<dynamic>?) ?? [];

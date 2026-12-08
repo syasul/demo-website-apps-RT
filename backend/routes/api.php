@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BillingController;
 use App\Http\Controllers\Api\V1\ComplaintController;
+use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\FinanceController;
 use App\Http\Controllers\Api\V1\HouseholdController;
@@ -55,6 +56,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('billing/subscription', [BillingController::class, 'currentSubscription']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
+        Route::get('dashboard', DashboardController::class);
         Route::get('me/export', [PrivacyController::class, 'exportMyData']);
         Route::delete('me', [PrivacyController::class, 'deleteMyAccount']);
 
