@@ -17,9 +17,9 @@ class AppConfig {
     };
 
     final defaultUrl = switch (flavor) {
-      AppFlavor.prod => 'https://api.rtpro.id/api/v1',
-      AppFlavor.staging => 'https://staging-api.rtpro.id/api/v1',
-      AppFlavor.dev => 'http://localhost:8080/api/v1',
+      AppFlavor.prod => 'https://demo-apps-rt.inxdvi.com/api/v1',
+      AppFlavor.staging => 'https://demo-apps-rt.inxdvi.com/api/v1',
+      AppFlavor.dev => 'https://demo-apps-rt.inxdvi.com/api/v1',
     };
 
     return AppConfig(
