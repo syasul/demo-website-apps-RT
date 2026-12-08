@@ -16,6 +16,7 @@ use App\Domain\Letter\Models\LetterType;
 use App\Domain\Patrol\Models\PatrolSchedule;
 use App\Domain\Resident\Models\Household;
 use App\Domain\Resident\Models\Resident;
+use App\Domain\Resident\Models\ResidentMutation;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -193,7 +194,8 @@ class AdminDashboardController extends Controller
         return view('admin.residents', [
             'search' => $search,
             'statusFilter' => $statusFilter,
-            'households' => Household::query()->orderBy('address')->get(['id', 'address']),
+            'households' => Household::query()->withCount('residents')->orderBy('address')->get(),
+            'mutations' => ResidentMutation::query()->with('resident')->latest('mutation_date')->limit(20)->get(),
             'demoStats' => [
                 'total' => Resident::query()->where('is_active', true)->count(),
                 'male' => Resident::query()->where('is_active', true)->where('gender', 'L')->count(),
@@ -202,6 +204,32 @@ class AdminDashboardController extends Controller
             ],
             'residents' => $residents,
         ]);
+    }
+
+    public function storeMutation(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'resident_id' => ['required', 'uuid', 'exists:residents,id'],
+            'type' => ['required', 'in:datang,pindah,lahir,meninggal'],
+            'mutation_date' => ['required', 'date'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($request, $validated): void {
+            ResidentMutation::query()->create([
+                'resident_id' => $validated['resident_id'],
+                'type' => $validated['type'],
+                'mutation_date' => $validated['mutation_date'],
+                'notes' => $validated['notes'] ?? null,
+                'created_by' => $request->user()?->id,
+            ]);
+
+            if (in_array($validated['type'], ['pindah', 'meninggal'], true)) {
+                Resident::query()->where('id', $validated['resident_id'])->update(['is_active' => false]);
+            }
+        });
+
+        return back()->with('success', 'Mutasi warga berhasil dicatat.');
     }
 
     public function storeResident(Request $request): RedirectResponse
@@ -337,9 +365,47 @@ class AdminDashboardController extends Controller
                 'balance' => (int) CashAccount::query()->sum('balance'),
             ],
             'accounts' => CashAccount::query()->orderBy('name')->get(),
+            'unpaidInvoices' => Invoice::query()
+                ->with(['feeType', 'household.residents'])
+                ->where('status', 'unpaid')
+                ->latest()
+                ->get(),
             'invoices' => Invoice::query()->with(['feeType', 'household'])->latest()->limit(50)->get(),
             'transactions' => CashTransaction::query()->latest('transaction_date')->latest()->limit(30)->get(),
         ]);
+    }
+
+    public function reports(): View
+    {
+        $incomeByCategory = CashTransaction::query()
+            ->selectRaw('category, SUM(amount) as total')
+            ->where('type', 'income')
+            ->groupBy('category')
+            ->get();
+
+        $expenseByCategory = CashTransaction::query()
+            ->selectRaw('category, SUM(amount) as total')
+            ->where('type', 'expense')
+            ->groupBy('category')
+            ->get();
+
+        return view('admin.reports', [
+            'incomeByCategory' => $incomeByCategory,
+            'expenseByCategory' => $expenseByCategory,
+            'totals' => [
+                'income' => (int) CashTransaction::query()->where('type', 'income')->sum('amount'),
+                'expense' => (int) CashTransaction::query()->where('type', 'expense')->sum('amount'),
+                'balance' => (int) CashAccount::query()->sum('balance'),
+                'residents' => Resident::query()->where('is_active', true)->count(),
+                'households' => Household::query()->where('status', 'active')->count(),
+                'letters_issued' => LetterRequest::query()->where('status', 'issued')->count(),
+            ],
+        ]);
+    }
+
+    public function guide(): View
+    {
+        return view('admin.guide');
     }
 
     public function storeCashTransaction(Request $request): RedirectResponse

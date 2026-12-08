@@ -36,6 +36,7 @@ Route::prefix('admin')->group(function (): void {
         Route::post('seed-demo', [AdminDashboardController::class, 'seedDemo'])->name('admin.seed-demo');
         Route::get('residents', [AdminDashboardController::class, 'residents'])->name('admin.residents');
         Route::post('residents', [AdminDashboardController::class, 'storeResident'])->name('admin.residents.store');
+        Route::post('residents/mutations', [AdminDashboardController::class, 'storeMutation'])->name('admin.residents.mutations.store');
         Route::get('residents/export', [AdminDashboardController::class, 'exportResidentsCsv'])->name('admin.residents.export');
         Route::get('letters', [AdminDashboardController::class, 'letters'])->name('admin.letters');
         Route::post('letters', [AdminDashboardController::class, 'storeLetter'])->name('admin.letters.store');
@@ -56,5 +57,7 @@ Route::prefix('admin')->group(function (): void {
         Route::post('guests/{guest}/checkout', [AdminDashboardController::class, 'checkoutGuest'])->name('admin.guests.checkout');
         Route::post('patrols', [AdminDashboardController::class, 'storePatrol'])->name('admin.patrols.store');
         Route::post('patrols/{patrolSchedule}/status', [AdminDashboardController::class, 'updatePatrolStatus'])->name('admin.patrols.status');
+        Route::get('reports', [AdminDashboardController::class, 'reports'])->name('admin.reports');
+        Route::get('guide', [AdminDashboardController::class, 'guide'])->name('admin.guide');
     });
 });

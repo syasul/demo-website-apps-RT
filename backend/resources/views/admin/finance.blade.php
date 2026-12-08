@@ -66,6 +66,46 @@
     </form>
 </div>
 
+<!-- Daftar Warga Belum Bayar + Pengingat WhatsApp -->
+<div class="rounded-2xl bg-white ring-1 ring-rose-200/80 shadow-xs overflow-hidden">
+    <div class="px-6 py-4 border-b border-rose-100 bg-rose-50/40 flex items-center justify-between">
+        <div>
+            <h2 class="font-bold text-rose-900 text-sm">Daftar Warga Belum Bayar ({{ $unpaidInvoices->count() }})</h2>
+            <p class="text-xs text-rose-700">Kirim pesan pengingat iuran langsung via WhatsApp dalam 1 klik.</p>
+        </div>
+    </div>
+    <div class="divide-y divide-slate-100 text-sm">
+        @forelse($unpaidInvoices as $uInv)
+            @php
+                $residentName = $uInv->household?->residents->first()?->name ?? 'Bapak/Ibu Warga';
+                $rawPhone = (string) ($uInv->household?->residents->first()?->phone ?? '');
+                $waPhone = preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $rawPhone) ?? '') ?: '';
+                $waMsg = urlencode("Assalamualaikum {$residentName}, pengingat iuran RT periode {$uInv->period} sebesar " . \App\Support\FormatHelper::rupiah($uInv->amount) . ". Terima kasih.");
+            @endphp
+            <div class="px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <div class="font-semibold text-slate-900">{{ $residentName }}</div>
+                    <div class="text-xs text-slate-500">{{ $uInv->household->address ?? '-' }} • Periode {{ $uInv->period }} • {{ \App\Support\FormatHelper::rupiah($uInv->amount) }}</div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="https://wa.me/{{ $waPhone }}?text={{ $waMsg }}" target="_blank"
+                       class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition">
+                        Kirim WA Pengingat
+                    </a>
+                    <form method="POST" action="{{ route('admin.invoices.pay', $uInv) }}" class="inline">
+                        @csrf
+                        <button type="submit" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                            Lunasi
+                        </button>
+                    </form>
+                </div>
+            </div>
+        @empty
+            <div class="px-6 py-8 text-center text-slate-400">Seluruh tagihan sudah lunas!</div>
+        @endforelse
+    </div>
+</div>
+
 <!-- Tagihan Iuran -->
 <div class="rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-xs overflow-hidden">
     <div class="px-6 py-4 border-b border-slate-100 font-bold text-slate-900 text-sm">Tagihan Iuran Warga</div>

@@ -19,6 +19,7 @@ class LetterTypeSeeder extends Seeder
             ['code' => 'KEMATIAN', 'name' => 'Surat Keterangan Kematian'],
             ['code' => 'KELAHIRAN', 'name' => 'Surat Keterangan Kelahiran'],
             ['code' => 'KERAMAIAN', 'name' => 'Surat Izin Keramaian'],
+            ['code' => 'BAST', 'name' => 'Berita Acara Serah Terima Pengurus RT'],
             ['code' => 'UMUM', 'name' => 'Surat Pengantar Umum'],
         ];
 
