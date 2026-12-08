@@ -23,6 +23,14 @@
 </div>
 
 <div class="rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-xs overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="text-sm font-bold text-slate-900">Daftar Warga ({{ $residents->count() }})</div>
+        <form method="GET" action="{{ route('admin.residents') }}" class="flex gap-2">
+            <input type="text" name="q" value="{{ $search ?? '' }}" placeholder="Cari nama warga..."
+                   class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:border-teal-600 focus:outline-none">
+            <button type="submit" class="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">Cari</button>
+        </form>
+    </div>
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
             <thead class="bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">

@@ -79,6 +79,29 @@
     </div>
 </div>
 
+<!-- Cashflow Summary Bar -->
+@php
+    $totalFlow = max(1, $stats['income'] + $stats['expense']);
+    $incomePct = (int) round(($stats['income'] / $totalFlow) * 100);
+    $expensePct = 100 - $incomePct;
+@endphp
+<div class="rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-xs p-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <div>
+            <h3 class="font-bold text-slate-900 text-sm">Arus Kas RT</h3>
+            <p class="text-xs text-slate-500">Perbandingan total pemasukan dan pengeluaran kas</p>
+        </div>
+        <div class="flex items-center gap-4 text-xs font-semibold">
+            <span class="text-emerald-700">Masuk: {{ \App\Support\FormatHelper::rupiah($stats['income']) }}</span>
+            <span class="text-rose-700">Keluar: {{ \App\Support\FormatHelper::rupiah($stats['expense']) }}</span>
+        </div>
+    </div>
+    <div class="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex">
+        <div class="bg-emerald-500 h-full transition-all" style="width: {{ $stats['income'] + $stats['expense'] > 0 ? $incomePct : 50 }}%"></div>
+        <div class="bg-rose-400 h-full transition-all" style="width: {{ $stats['income'] + $stats['expense'] > 0 ? $expensePct : 50 }}%"></div>
+    </div>
+</div>
+
 <!-- Activity Lists -->
 <div class="grid lg:grid-cols-2 gap-6">
     <div class="rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-xs overflow-hidden">

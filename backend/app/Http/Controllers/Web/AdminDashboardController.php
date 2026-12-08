@@ -22,23 +22,36 @@ class AdminDashboardController extends Controller
 {
     public function index(): View
     {
+        $income = (int) CashTransaction::query()->where('type', 'income')->sum('amount');
+        $expense = (int) CashTransaction::query()->where('type', 'expense')->sum('amount');
+        $balance = (int) CashAccount::query()->sum('balance');
+
         return view('admin.dashboard', [
             'stats' => [
                 'residents' => Resident::query()->where('is_active', true)->count(),
                 'pending_letters' => LetterRequest::query()->whereIn('status', ['submitted', 'verified'])->count(),
                 'unpaid_invoices' => Invoice::query()->where('status', 'unpaid')->count(),
                 'open_complaints' => Complaint::query()->whereIn('status', ['open', 'in_progress'])->count(),
-                'cash_balance' => (int) CashAccount::query()->sum('balance'),
+                'cash_balance' => $balance,
+                'income' => $income,
+                'expense' => $expense,
             ],
             'recentLetters' => LetterRequest::query()->with(['type', 'resident'])->latest()->limit(5)->get(),
             'recentComplaints' => Complaint::query()->latest()->limit(5)->get(),
         ]);
     }
 
-    public function residents(): View
+    public function residents(Request $request): View
     {
+        $search = trim((string) $request->query('q', ''));
+
         return view('admin.residents', [
-            'residents' => Resident::query()->latest()->limit(50)->get(),
+            'search' => $search,
+            'residents' => Resident::query()
+                ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
+                ->latest()
+                ->limit(50)
+                ->get(),
         ]);
     }
 
