@@ -7,15 +7,15 @@
 <!-- Welcome Banner -->
 <div class="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-teal-900 p-6 sm:p-7 text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
-        <div class="text-xs font-semibold uppercase tracking-wider text-teal-300">Selamat Datang Kembali</div>
-        <h2 class="text-xl sm:text-2xl font-bold mt-1">{{ auth()->user()?->name }}</h2>
-        <p class="text-sm text-slate-300 mt-1">Pantau data warga, antrean surat pengantar, dan kondisi kas RT secara real-time.</p>
+        <div class="text-xs font-semibold uppercase tracking-wider text-teal-300">{{ auth()->user()?->tenant?->name ?? 'RT Pro' }}</div>
+        <h2 class="text-xl sm:text-2xl font-bold mt-1">Selamat Datang, {{ auth()->user()?->name }}</h2>
+        <p class="text-sm text-slate-300 mt-1">Pantau data warga, antrean surat pengantar, dan arus kas RT secara real-time.</p>
     </div>
     <div class="flex flex-wrap gap-2.5 shrink-0">
         <a href="{{ route('admin.residents') }}" class="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2 text-xs font-semibold text-white transition">
             + Tambah Warga
         </a>
-        <a href="{{ route('admin.letters') }}" class="rounded-xl bg-teal-500 hover:bg-teal-400 px-4 py-2 text-xs font-semibold text-slate-950 transition">
+        <a href="{{ route('admin.letters') }}" class="rounded-xl bg-teal-400 hover:bg-teal-300 px-4 py-2 text-xs font-bold text-slate-950 transition">
             Proses Surat ({{ $stats['pending_letters'] }})
         </a>
     </div>
@@ -31,7 +31,7 @@
             </span>
         </div>
         <div class="mt-3 text-3xl font-extrabold text-slate-900">{{ $stats['residents'] }}</div>
-        <div class="mt-1 text-[11px] text-slate-400">Terdaftar di RT ini</div>
+        <div class="mt-1 text-[11px] text-emerald-600 font-medium">Terverifikasi aktif</div>
     </div>
 
     <div class="rounded-2xl bg-white p-5 ring-1 ring-slate-200/80 shadow-xs hover:shadow-md transition">
@@ -42,7 +42,7 @@
             </span>
         </div>
         <div class="mt-3 text-3xl font-extrabold text-amber-600">{{ $stats['pending_letters'] }}</div>
-        <div class="mt-1 text-[11px] text-slate-400">Perlu persetujuan</div>
+        <div class="mt-1 text-[11px] text-slate-400">Menunggu persetujuan</div>
     </div>
 
     <div class="rounded-2xl bg-white p-5 ring-1 ring-slate-200/80 shadow-xs hover:shadow-md transition">
@@ -53,7 +53,7 @@
             </span>
         </div>
         <div class="mt-3 text-3xl font-extrabold text-rose-600">{{ $stats['unpaid_invoices'] }}</div>
-        <div class="mt-1 text-[11px] text-slate-400">Iuran belum lunas</div>
+        <div class="mt-1 text-[11px] text-slate-400">{{ $stats['paid_invoices'] }} sudah lunas</div>
     </div>
 
     <div class="rounded-2xl bg-white p-5 ring-1 ring-slate-200/80 shadow-xs hover:shadow-md transition">
@@ -64,7 +64,7 @@
             </span>
         </div>
         <div class="mt-3 text-3xl font-extrabold text-slate-900">{{ $stats['open_complaints'] }}</div>
-        <div class="mt-1 text-[11px] text-slate-400">Sedang ditangani</div>
+        <div class="mt-1 text-[11px] text-slate-400">Dalam penanganan</div>
     </div>
 
     <div class="rounded-2xl bg-white p-5 ring-1 ring-slate-200/80 shadow-xs hover:shadow-md transition">
@@ -75,48 +75,61 @@
             </span>
         </div>
         <div class="mt-3 text-2xl font-extrabold text-emerald-700 truncate">{{ \App\Support\FormatHelper::rupiah($stats['cash_balance']) }}</div>
-        <div class="mt-1 text-[11px] text-slate-400">Akumulasi rekening kas</div>
+        <div class="mt-1 text-[11px] text-slate-400">Buku kas teraudit</div>
     </div>
 </div>
 
-<!-- Cashflow Summary Bar -->
-@php
-    $totalFlow = max(1, $stats['income'] + $stats['expense']);
-    $incomePct = (int) round(($stats['income'] / $totalFlow) * 100);
-    $expensePct = 100 - $incomePct;
-@endphp
-<div class="rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-xs p-6">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+<!-- Analytics Charts -->
+<div class="grid lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-xs p-6">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <h3 class="font-bold text-slate-900 text-sm">Tren Arus Kas (6 Bulan Terakhir)</h3>
+                <p class="text-xs text-slate-500">Pemasukan iuran vs pengeluaran operasional RT</p>
+            </div>
+            <a href="{{ route('admin.finance') }}" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Detail kas →</a>
+        </div>
+        <div class="h-64">
+            <canvas id="cashflowChart"></canvas>
+        </div>
+    </div>
+
+    <div class="rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-xs p-6 flex flex-col justify-between">
         <div>
-            <h3 class="font-bold text-slate-900 text-sm">Arus Kas RT</h3>
-            <p class="text-xs text-slate-500">Perbandingan total pemasukan dan pengeluaran kas</p>
+            <h3 class="font-bold text-slate-900 text-sm">Rasio Pembayaran Iuran</h3>
+            <p class="text-xs text-slate-500">Status tagihan bulan berjalan</p>
         </div>
-        <div class="flex items-center gap-4 text-xs font-semibold">
-            <span class="text-emerald-700">Masuk: {{ \App\Support\FormatHelper::rupiah($stats['income']) }}</span>
-            <span class="text-rose-700">Keluar: {{ \App\Support\FormatHelper::rupiah($stats['expense']) }}</span>
+        <div class="h-48 my-3 flex items-center justify-center">
+            <canvas id="invoiceChart"></canvas>
         </div>
-    </div>
-    <div class="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex">
-        <div class="bg-emerald-500 h-full transition-all" style="width: {{ $stats['income'] + $stats['expense'] > 0 ? $incomePct : 50 }}%"></div>
-        <div class="bg-rose-400 h-full transition-all" style="width: {{ $stats['income'] + $stats['expense'] > 0 ? $expensePct : 50 }}%"></div>
+        <div class="grid grid-cols-2 gap-2 text-center pt-3 border-t border-slate-100 text-xs">
+            <div class="rounded-xl bg-emerald-50 py-2">
+                <div class="font-extrabold text-emerald-700 text-base">{{ $stats['paid_invoices'] }}</div>
+                <div class="text-emerald-700/80">Lunas</div>
+            </div>
+            <div class="rounded-xl bg-rose-50 py-2">
+                <div class="font-extrabold text-rose-700 text-base">{{ $stats['unpaid_invoices'] }}</div>
+                <div class="text-rose-700/80">Belum Lunas</div>
+            </div>
+        </div>
     </div>
 </div>
 
-<!-- Activity Lists -->
-<div class="grid lg:grid-cols-2 gap-6">
+<!-- Activity & Upcoming Events -->
+<div class="grid lg:grid-cols-3 gap-6">
     <div class="rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-xs overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <h3 class="font-bold text-slate-900 text-sm">Pengajuan Surat Terbaru</h3>
-            <a href="{{ route('admin.letters') }}" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Lihat semua →</a>
+            <a href="{{ route('admin.letters') }}" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Semua →</a>
         </div>
         <div class="divide-y divide-slate-100 text-sm">
             @forelse($recentLetters as $letter)
                 <div class="px-6 py-3.5 flex items-center justify-between hover:bg-slate-50/60 transition">
-                    <div>
-                        <div class="font-semibold text-slate-900">{{ $letter->type->name ?? 'Surat' }}</div>
-                        <div class="text-xs text-slate-500 mt-0.5">{{ $letter->resident->name ?? '-' }} • {{ $letter->number ?? 'Belum bernomor' }}</div>
+                    <div class="min-w-0 pr-2">
+                        <div class="font-semibold text-slate-900 truncate">{{ $letter->type->name ?? 'Surat' }}</div>
+                        <div class="text-xs text-slate-500 mt-0.5 truncate">{{ $letter->resident->name ?? '-' }}</div>
                     </div>
-                    <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset
+                    <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset
                         {{ $letter->status === 'issued' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' : ($letter->status === 'rejected' ? 'bg-rose-50 text-rose-700 ring-rose-600/20' : 'bg-amber-50 text-amber-700 ring-amber-600/20') }}">
                         {{ $letter->status }}
                     </span>
@@ -129,17 +142,17 @@
 
     <div class="rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-xs overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 class="font-bold text-slate-900 text-sm">Pengaduan Warga Terbaru</h3>
-            <a href="{{ route('admin.complaints') }}" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Lihat semua →</a>
+            <h3 class="font-bold text-slate-900 text-sm">Pengaduan Warga</h3>
+            <a href="{{ route('admin.complaints') }}" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Semua →</a>
         </div>
         <div class="divide-y divide-slate-100 text-sm">
             @forelse($recentComplaints as $complaint)
                 <div class="px-6 py-3.5 flex items-center justify-between hover:bg-slate-50/60 transition">
-                    <div>
-                        <div class="font-semibold text-slate-900">{{ $complaint->title }}</div>
+                    <div class="min-w-0 pr-2">
+                        <div class="font-semibold text-slate-900 truncate">{{ $complaint->title }}</div>
                         <div class="text-xs text-slate-500 mt-0.5 capitalize">{{ $complaint->category }}</div>
                     </div>
-                    <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset
+                    <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset
                         {{ $complaint->status === 'resolved' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' : 'bg-slate-100 text-slate-700 ring-slate-600/15' }}">
                         {{ $complaint->status }}
                     </span>
@@ -149,5 +162,83 @@
             @endforelse
         </div>
     </div>
+
+    <div class="rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="font-bold text-slate-900 text-sm">Agenda Terdekat</h3>
+            <a href="{{ route('admin.announcements') }}" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Info →</a>
+        </div>
+        <div class="divide-y divide-slate-100 text-sm">
+            @forelse($upcomingEvents as $ev)
+                <div class="px-6 py-3.5">
+                    <div class="font-semibold text-slate-900">{{ $ev->title }}</div>
+                    <div class="text-xs text-teal-700 font-medium mt-0.5">{{ \App\Support\FormatHelper::toWib($ev->starts_at) }}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">{{ $ev->location ?? 'Balai RT' }}</div>
+                </div>
+            @empty
+                <div class="px-6 py-10 text-center text-sm text-slate-400">Belum ada agenda mendatang.</div>
+            @endforelse
+        </div>
+    </div>
 </div>
+
+<script>
+    const cashCtx = document.getElementById('cashflowChart');
+    if (cashCtx) {
+        new Chart(cashCtx, {
+            type: 'bar',
+            data: {
+                labels: @json($chart['months']),
+                datasets: [
+                    {
+                        label: 'Pemasukan',
+                        data: @json($chart['income']),
+                        backgroundColor: '#0d9488',
+                        borderRadius: 6,
+                    },
+                    {
+                        label: 'Pengeluaran',
+                        data: @json($chart['expense']),
+                        backgroundColor: '#f43f5e',
+                        borderRadius: 6,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: (v) => 'Rp ' + Number(v).toLocaleString('id-ID')
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    const invCtx = document.getElementById('invoiceChart');
+    if (invCtx) {
+        new Chart(invCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Lunas', 'Belum Lunas'],
+                datasets: [{
+                    data: [{{ $stats['paid_invoices'] }}, {{ $stats['unpaid_invoices'] }}],
+                    backgroundColor: ['#10b981', '#f43f5e'],
+                    borderWidth: 0,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '70%',
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+</script>
 @endsection

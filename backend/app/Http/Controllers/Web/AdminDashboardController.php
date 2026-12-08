@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Web;
 
 use App\Domain\Announcement\Models\Announcement;
 use App\Domain\Complaint\Models\Complaint;
+use App\Domain\Event\Models\Event;
 use App\Domain\Finance\Models\CashAccount;
 use App\Domain\Finance\Models\CashTransaction;
 use App\Domain\Finance\Models\Invoice;
 use App\Domain\Finance\Models\Payment;
+use App\Domain\Guest\Models\Guest;
 use App\Domain\Letter\Actions\GenerateLetterNumber;
 use App\Domain\Letter\Models\LetterRequest;
+use App\Domain\Patrol\Models\PatrolSchedule;
 use App\Domain\Resident\Models\Resident;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -26,18 +29,52 @@ class AdminDashboardController extends Controller
         $expense = (int) CashTransaction::query()->where('type', 'expense')->sum('amount');
         $balance = (int) CashAccount::query()->sum('balance');
 
+        $months = [];
+        $incomeSeries = [];
+        $expenseSeries = [];
+
+        for ($i = 5; $i >= 0; $i--) {
+            $dt = now('Asia/Jakarta')->subMonths($i);
+            $start = $dt->copy()->startOfMonth()->toDateString();
+            $end = $dt->copy()->endOfMonth()->toDateString();
+            $months[] = $dt->translatedFormat('M Y');
+            $incomeSeries[] = (int) CashTransaction::query()
+                ->where('type', 'income')
+                ->whereBetween('transaction_date', [$start, $end])
+                ->sum('amount');
+            $expenseSeries[] = (int) CashTransaction::query()
+                ->where('type', 'expense')
+                ->whereBetween('transaction_date', [$start, $end])
+                ->sum('amount');
+        }
+
         return view('admin.dashboard', [
             'stats' => [
                 'residents' => Resident::query()->where('is_active', true)->count(),
                 'pending_letters' => LetterRequest::query()->whereIn('status', ['submitted', 'verified'])->count(),
                 'unpaid_invoices' => Invoice::query()->where('status', 'unpaid')->count(),
+                'paid_invoices' => Invoice::query()->where('status', 'paid')->count(),
                 'open_complaints' => Complaint::query()->whereIn('status', ['open', 'in_progress'])->count(),
                 'cash_balance' => $balance,
                 'income' => $income,
                 'expense' => $expense,
             ],
+            'chart' => [
+                'months' => $months,
+                'income' => $incomeSeries,
+                'expense' => $expenseSeries,
+            ],
+            'upcomingEvents' => Event::query()->where('starts_at', '>=', now())->orderBy('starts_at')->limit(4)->get(),
             'recentLetters' => LetterRequest::query()->with(['type', 'resident'])->latest()->limit(5)->get(),
             'recentComplaints' => Complaint::query()->latest()->limit(5)->get(),
+        ]);
+    }
+
+    public function security(): View
+    {
+        return view('admin.security', [
+            'guests' => Guest::query()->latest('arrived_at')->limit(30)->get(),
+            'patrols' => PatrolSchedule::query()->orderByDesc('patrol_date')->limit(30)->get(),
         ]);
     }
 

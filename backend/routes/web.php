@@ -43,5 +43,6 @@ Route::prefix('admin')->group(function (): void {
         Route::post('announcements', [AdminDashboardController::class, 'storeAnnouncement'])->name('admin.announcements.store');
         Route::get('complaints', [AdminDashboardController::class, 'complaints'])->name('admin.complaints');
         Route::post('complaints/{complaint}/status', [AdminDashboardController::class, 'updateComplaintStatus'])->name('admin.complaints.status');
+        Route::get('security', [AdminDashboardController::class, 'security'])->name('admin.security');
     });
 });
