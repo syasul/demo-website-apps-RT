@@ -126,7 +126,7 @@ it('restricts Tailwind admin panel access to management roles', function (): voi
     $this->get('/')->assertOk()->assertSee('RT Pro');
     $this->get('/admin/login')->assertOk();
     $this->actingAs($warga)->get('/admin')->assertForbidden();
-    $this->actingAs($ketua)->get('/admin')->assertOk()->assertSee('Dashboard RT');
+    $this->actingAs($ketua)->get('/admin')->assertOk()->assertSee('Ringkasan Operasional');
 });
 
 it('generates monthly invoices idempotently', function (): void {
