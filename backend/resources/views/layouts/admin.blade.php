@@ -94,8 +94,8 @@
             </div>
             <div class="flex items-center gap-3 text-xs">
                 <span class="hidden sm:inline text-slate-500 font-medium">{{ now('Asia/Jakarta')->translatedFormat('d M Y, H:i') }} WIB</span>
-                <a href="{{ url('/') }}" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 transition">
-                    Halaman Depan
+                <a href="{{ route('verify.page') }}" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 transition">
+                    Verifikasi Surat
                 </a>
             </div>
         </header>

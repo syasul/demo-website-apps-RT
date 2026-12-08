@@ -123,7 +123,7 @@ it('restricts Tailwind admin panel access to management roles', function (): voi
     expect($warga->canAccessAdmin())->toBeFalse()
         ->and($ketua->canAccessAdmin())->toBeTrue();
 
-    $this->get('/')->assertOk()->assertSee('RT Pro');
+    $this->get('/')->assertRedirect('/admin/login');
     $this->get('/admin/login')->assertOk();
     $this->actingAs($warga)->get('/admin')->assertForbidden();
     $this->actingAs($ketua)->get('/admin')->assertOk()->assertSee('Ringkasan Operasional');

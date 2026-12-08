@@ -8,7 +8,7 @@ use App\Http\Middleware\ResolveTenantFromUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => view('landing'));
+Route::get('/', fn () => auth()->check() ? redirect()->route('admin.dashboard') : redirect()->route('admin.login'));
 
 Route::get('/verify', function (Request $request) {
     $token = trim((string) $request->query('token', ''));
